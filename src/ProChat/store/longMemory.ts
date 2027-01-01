@@ -2,12 +2,11 @@ export interface LongMemoryOptions {
   db_path?: string;
   store?: 'sqlite';
   tenant_id?: string;
-  user_id?: string;
+  user_id: string;
 }
 
 export interface LongMemoryIngestPayload {
   text: string;
-  user_id: string;
 }
 
 export interface LongMemoryRecallPayload {
@@ -22,17 +21,22 @@ export interface LongMemoryProvider {
 }
 
 export const createLongMemoryProvider = async (
-  options: LongMemoryOptions = {},
+  options: LongMemoryOptions,
 ): Promise<LongMemoryProvider> => {
   const { createMemory } = await import('longmemory');
 
-  const memory = await createMemory(options);
+  const { user_id, ...config } = options;
+  const memory = await createMemory({
+    ...config,
+    ...(config.db_path && !config.store ? { store: 'sqlite' as const } : {}),
+    user_id,
+  });
 
   return {
     close: async () => {
       await memory.close();
     },
-    ingest: async ({ text, user_id }) => {
+    ingest: async ({ text }) => {
       return memory.ingest({ text, user_id });
     },
     recall: async ({ text, mode = 'strict' }) => {
